@@ -78,10 +78,15 @@ try {
     } elseif (Invoke-Git -Arguments @('status', '--porcelain')) {
         throw 'GPT payload is uncommitted. Run Setup-GPT-Skills.ps1 -Publish to upload it first.'
     }
-    $skillDirs = @(Get-ChildItem -LiteralPath $destination -Directory | Where-Object {
-        Test-Path -LiteralPath (Join-Path $_.FullName 'SKILL.md')
-    })
+    $skillDirs = @(Get-ChildItem -LiteralPath $destination -Filter 'SKILL.md' -File -Recurse | ForEach-Object {
+        $_.Directory
+    } | Sort-Object FullName -Unique)
     if (!$skillDirs.Count) { throw 'No GPT skills found.' }
+    $duplicateNames = @($skillDirs | Group-Object Name | Where-Object { $_.Count -gt 1 })
+    if ($duplicateNames.Count) {
+        $details = ($duplicateNames | ForEach-Object { "$($_.Name): $(($_.Group.FullName) -join ', ')" }) -join '; '
+        throw "Duplicate skill names found: $details"
+    }
     $backupRoot = Join-Path $StateRoot ('backups\' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
     # Validate all existing installations before moving anything.
     foreach ($skill in $skillDirs) {
